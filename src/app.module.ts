@@ -1,6 +1,6 @@
-import { Module } from '@nestjs/common';
-import { ConfigModule } from '@nestjs/config';
-import { SamplesModule } from './samples/samples.module';
+import { Module } from "@nestjs/common";
+import { ConfigModule } from "@nestjs/config";
+import { SamplesModule } from "./samples/samples.module";
 
 @Module({
   imports: [
