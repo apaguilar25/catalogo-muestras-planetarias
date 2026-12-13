@@ -6,14 +6,14 @@ import { Sample } from "./entities/sample.entity";
 import { SamplesRepository } from "./samples.repository";
 
 /**
- * Lógica de negocio de las muestras.
+ * Logica de negocio de las muestras.
  * La usan tanto el controller REST como el resolver GraphQL; no conoce req ni res.
  */
 @Injectable()
 export class SamplesService {
   private readonly logger = new Logger(SamplesService.name);
 
-  // Nest inyecta el repository automáticamente (inyección de dependencias)
+  // Nest inyecta el repository automaticamente (inyeccion de dependencias)
   constructor(private readonly samplesRepository: SamplesRepository) {}
 
   /**
@@ -28,7 +28,7 @@ export class SamplesService {
 
   /**
    * Obtiene una muestra por su id.
-   * @param sampleId Identificador único de la muestra.
+   * @param sampleId Identificador unico de la muestra.
    * @returns La muestra encontrada.
    * @throws NotFoundException si no existe (se traduce a 404).
    */
@@ -60,10 +60,14 @@ export class SamplesService {
   }
 
   /**
-   * Reemplaza una muestra completa (PUT).
+   * Actualiza una muestra enviando todos sus campos editables (PUT).
+   * El DTO obliga a enviar todos los campos, asi que el resultado equivale a un
+   * reemplazo completo de los datos editables; el id se conserva.
+   * Internamente aplica los cambios sobre la muestra existente (ver applyChanges).
    * @param sampleId Identificador de la muestra.
    * @param createSampleDto Todos los campos de la muestra (validados como obligatorios).
    * @returns La muestra actualizada.
+   * @throws NotFoundException si no existe.
    */
   async updateSample(sampleId: string, createSampleDto: CreateSampleDto): Promise<Sample> {
     return this.applyChanges(sampleId, createSampleDto);
@@ -74,6 +78,7 @@ export class SamplesService {
    * @param sampleId Identificador de la muestra.
    * @param updateSampleDto Campos a cambiar (todos opcionales).
    * @returns La muestra actualizada.
+   * @throws NotFoundException si no existe.
    */
   async patchSample(sampleId: string, updateSampleDto: UpdateSampleDto): Promise<Sample> {
     return this.applyChanges(sampleId, updateSampleDto);
@@ -85,14 +90,19 @@ export class SamplesService {
    * @throws NotFoundException si no existe.
    */
   async deleteSample(sampleId: string): Promise<void> {
-    await this.getSampleById(sampleId); // si no existe, lanza el 404 aquí
+    await this.getSampleById(sampleId); // si no existe, lanza el 404 aqui
     await this.samplesRepository.delete(sampleId);
     this.logger.log(`Muestra eliminada: ${sampleId}`);
   }
 
   /**
-   * Lógica común de PUT y PATCH: verifica que exista, aplica los cambios y devuelve la muestra.
-   * La diferencia entre PUT y PATCH está en la validación del DTO (todos los campos u opcionales).
+   * Logica comun de PUT y PATCH: verifica que la muestra exista, aplica los cambios
+   * y devuelve la muestra ya actualizada. La diferencia entre PUT y PATCH esta en la
+   * validacion del DTO (campos obligatorios u opcionales), no en este metodo.
+   * @param sampleId Identificador de la muestra.
+   * @param changesDto Campos a modificar.
+   * @returns La muestra actualizada.
+   * @throws NotFoundException si no existe.
    */
   private async applyChanges(sampleId: string, changesDto: UpdateSampleDto): Promise<Sample> {
     await this.getSampleById(sampleId);
@@ -101,10 +111,14 @@ export class SamplesService {
     return this.getSampleById(sampleId);
   }
 
-  /** Convierte los cambios del DTO al formato de la entity (la fecha de texto pasa a Date). */
+  /**
+   * Convierte los cambios del DTO al formato de la entity (la fecha de texto pasa a Date).
+   * @param changesDto Cambios recibidos en la peticion.
+   * @returns Cambios listos para enviar al repository.
+   */
   private toSampleChanges(changesDto: UpdateSampleDto): Partial<Sample> {
     const { collectionDate, ...otherFields } = changesDto;
-    // Solo convierte la fecha si vino en la petición
+    // Solo convierte la fecha si vino en la peticion
     return collectionDate
       ? { ...otherFields, collectionDate: new Date(collectionDate) }
       : otherFields;
