@@ -1,11 +1,12 @@
 import { Module } from '@nestjs/common';
-import { AppController } from './app.controller';
-import { AppService } from './app.service';
+import { ConfigModule } from '@nestjs/config';
 import { SamplesModule } from './samples/samples.module';
 
 @Module({
-  imports: [SamplesModule],
-  controllers: [AppController],
-  providers: [AppService],
+  imports: [
+    // Carga las variables del archivo .env y las deja disponibles en toda la app
+    ConfigModule.forRoot({ isGlobal: true }),
+    SamplesModule,
+  ],
 })
 export class AppModule {}
