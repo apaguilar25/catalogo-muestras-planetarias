@@ -7,7 +7,9 @@ import {
   InternalServerErrorException,
   Logger,
 } from '@nestjs/common';
+import { GqlArgumentsHost, GqlContextType } from '@nestjs/graphql';
 import type { Request, Response } from 'express';
+import type { GraphQLResolveInfo } from 'graphql';
 
 /**
  * Estructura esperada del cuerpo de respuesta interno de una HttpException.
@@ -44,8 +46,14 @@ export class HttpExceptionFilter implements ExceptionFilter {
    * @param host Envoltorio de argumentos del contexto de ejecucion.
    */
   catch(exception: unknown, host: ArgumentsHost): void {
+    const contextType = host.getType<GqlContextType>();
+
+    if (contextType === 'graphql') {
+      this.logGraphQlError(exception, host);
+    }
+
     // Delega el manejo de excepciones a GraphQL u otros contextos si no es HTTP
-    if (host.getType() !== 'http') {
+    if (contextType !== 'http') {
       if (exception instanceof Error) {
         throw exception;
       }
@@ -79,6 +87,32 @@ export class HttpExceptionFilter implements ExceptionFilter {
     }
 
     response.status(statusCode).json(payload);
+  }
+
+  /**
+   * Registra en consola los errores ocurridos en operaciones GraphQL usando
+   * GqlArgumentsHost antes de delegar el formato de respuesta a Apollo Server.
+   *
+   * @param exception Excepcion capturada durante la ejecucion del resolver.
+   * @param host Envoltorio de argumentos del contexto de ejecucion.
+   */
+  private logGraphQlError(exception: unknown, host: ArgumentsHost): void {
+    const gqlHost = GqlArgumentsHost.create(host);
+    const info = gqlHost.getInfo<GraphQLResolveInfo | undefined>();
+    const operation = info?.parentType.name.toUpperCase() ?? 'OPERATION';
+    const fieldName = info?.fieldName ?? 'unknown';
+    const { statusCode, message } = this.extractErrorDetails(exception);
+    const formattedMessage = Array.isArray(message)
+      ? message.join('; ')
+      : message;
+    const logLine = `GRAPHQL ${operation} ${fieldName} [${statusCode}] - ${formattedMessage}`;
+
+    if (statusCode >= HttpStatus.INTERNAL_SERVER_ERROR) {
+      const stack = exception instanceof Error ? exception.stack : undefined;
+      this.logger.error(logLine, stack);
+    } else {
+      this.logger.warn(logLine);
+    }
   }
 
   /**
