@@ -765,3 +765,62 @@ select:focus {
     flex-wrap: wrap;
   }
 }
+/* ---------- Modal de confirmación integrado ---------- */
+
+.modal {
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--text-primary);
+  max-width: 440px;
+  width: calc(100% - 2rem);
+  overflow: visible;
+}
+
+.modal::backdrop {
+  background-color: rgba(7, 8, 12, 0.78);
+  backdrop-filter: blur(4px);
+}
+
+.modal__card {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  padding: 1.4rem;
+  border-radius: var(--radius-lg);
+  background: linear-gradient(180deg, #191c25 0%, #12141b 100%);
+  border: 1px solid var(--border-strong);
+  border-top: 3px solid var(--crimson);
+  box-shadow: 0 24px 55px rgba(0, 0, 0, 0.65);
+  animation: fade-slide 0.18s ease-out;
+}
+
+.modal__tag {
+  display: inline-block;
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  color: var(--crimson);
+  margin-bottom: 0.25rem;
+}
+
+.modal__header h3 {
+  margin: 0;
+  font-size: 1.12rem;
+  color: var(--text-primary);
+}
+
+.modal__body {
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--text-secondary);
+}
+
+.modal__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.65rem;
+  padding-top: 0.5rem;
+  border-top: 1px solid var(--border-subtle);
+}

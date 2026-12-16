@@ -172,7 +172,23 @@
         <div id="samples-list" class="samples-grid" aria-live="polite"></div>
       </section>
     </main>
-
+    <dialog id="confirm-modal" class="modal" aria-labelledby="confirm-title" aria-describedby="confirm-message">
+      <div class="modal__card">
+        <div class="modal__header">
+          <span class="modal__tag">CONFIRMACIÓN DE LABORATORIO</span>
+          <h3 id="confirm-title">Eliminar muestra</h3>
+        </div>
+        <p id="confirm-message" class="modal__body"></p>
+        <div class="modal__actions">
+          <button type="button" id="confirm-cancel-btn" class="btn btn--secondary">
+            Cancelar
+          </button>
+          <button type="button" id="confirm-accept-btn" class="btn btn--danger">
+            Eliminar muestra
+          </button>
+        </div>
+      </div>
+    </dialog>
     <script src="./app.js" defer></script>
   </body>
 </html>
