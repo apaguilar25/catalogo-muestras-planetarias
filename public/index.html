@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Catálogo de Muestras Planetarias</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="topbar__brand">
+        <span class="topbar__tag">BASE CIENTÍFICA DE EXPLORACIÓN PLANETARIA</span>
+        <h1>Catálogo de Muestras y Anomalías</h1>
+        <p class="topbar__subtitle">
+          Sistema de registro geológico y biológico conectado a API REST y API GraphQL.
+        </p>
+      </div>
+
+      <div class="topbar__controls">
+        <div class="protocol-box">
+          <label for="protocol-select">Protocolo activo</label>
+          <select id="protocol-select" aria-label="Seleccionar protocolo de API">
+            <option value="rest">API REST (/api/samples)</option>
+            <option value="graphql">API GraphQL (/graphql)</option>
+          </select>
+          <span id="protocol-badge" class="protocol-badge protocol-badge--rest">
+            REST activo
+          </span>
+        </div>
+
+        <nav class="topbar__links" aria-label="Documentación de APIs">
+          <a href="/api/docs" target="_blank" rel="noopener noreferrer">Swagger REST</a>
+          <a href="/graphql" target="_blank" rel="noopener noreferrer">Apollo GraphQL</a>
+        </nav>
+      </div>
+    </header>
+
+    <div id="status-banner" class="status-banner" role="status" aria-live="polite" hidden></div>
+
+    <main class="workspace">
+      <section class="panel panel--form" aria-labelledby="form-heading">
+        <div class="panel__header">
+          <h2 id="form-heading">Registrar nueva muestra</h2>
+          <span id="editing-badge" class="editing-badge" hidden>Editando</span>
+        </div>
+
+        <form id="sample-form" class="sample-form" novalidate>
+          <input type="hidden" id="sample-id" name="id" />
+
+          <div class="field">
+            <label for="sample-title">Título *</label>
+            <input
+              id="sample-title"
+              name="title"
+              type="text"
+              placeholder="Ej. Cristal de cuarzo azul"
+              required
+            />
+          </div>
+
+          <div class="field">
+            <label for="sample-description">Descripción *</label>
+            <textarea
+              id="sample-description"
+              name="description"
+              rows="3"
+              placeholder="Hallazgo, comportamiento observado y notas de laboratorio..."
+              required
+            ></textarea>
+          </div>
+
+          <div class="field-row">
+            <div class="field">
+              <label for="sample-status">Estado actual *</label>
+              <select id="sample-status" name="status" required>
+                <option value="Quarantined">Quarantined</option>
+                <option value="Scanning">Scanning</option>
+                <option value="Cataloged">Cataloged</option>
+                <option value="Decommissioned">Decommissioned</option>
+              </select>
+            </div>
+
+            <div class="field">
+              <label for="sample-sector">Sector / Bioma *</label>
+              <select id="sample-sector" name="sector" required>
+                <option value="Cráter Norte">Cráter Norte</option>
+                <option value="Subsuelo Alpha">Subsuelo Alpha</option>
+                <option value="Zona Abisal">Zona Abisal</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="sample-date">Fecha y hora de recolección *</label>
+            <input id="sample-date" name="collectionDate" type="datetime-local" required />
+          </div>
+
+          <fieldset class="field fieldset">
+            <legend>Propiedades detectadas</legend>
+            <div class="checkbox-grid">
+              <label class="checkbox-pill">
+                <input type="checkbox" name="properties" value="Radioactive" />
+                <span>Radioactive</span>
+              </label>
+              <label class="checkbox-pill">
+                <input type="checkbox" name="properties" value="Organic" />
+                <span>Organic</span>
+              </label>
+              <label class="checkbox-pill">
+                <input type="checkbox" name="properties" value="Crystalline" />
+                <span>Crystalline</span>
+              </label>
+              <label class="checkbox-pill">
+                <input type="checkbox" name="properties" value="Volatile" />
+                <span>Volatile</span>
+              </label>
+            </div>
+          </fieldset>
+
+          <div class="form-actions">
+            <button type="submit" id="submit-btn" class="btn btn--primary">
+              Guardar muestra
+            </button>
+            <button type="button" id="cancel-edit-btn" class="btn btn--secondary" hidden>
+              Cancelar edición
+            </button>
+          </div>
+        </form>
+      </section>
+
+      <section class="panel panel--catalog" aria-labelledby="catalog-heading">
+        <div class="panel__header">
+          <div>
+            <h2 id="catalog-heading">Muestras catalogadas</h2>
+            <p id="samples-count" class="muted">Cargando registros...</p>
+          </div>
+          <button type="button" id="reload-btn" class="btn btn--secondary">Recargar</button>
+        </div>
+
+        <div class="toolbar">
+          <form id="search-id-form" class="search-id-form">
+            <input
+              id="search-id-input"
+              type="text"
+              placeholder="Consultar por ID (ej. sample-001)"
+              aria-label="Consultar muestra por ID"
+            />
+            <button type="submit" class="btn btn--secondary">Buscar ID</button>
+            <button type="button" id="clear-search-btn" class="btn btn--ghost" hidden>
+              Ver todas
+            </button>
+          </form>
+
+          <div class="filters">
+            <select id="filter-status" aria-label="Filtrar por estado">
+              <option value="">Todos los estados</option>
+              <option value="Quarantined">Quarantined</option>
+              <option value="Scanning">Scanning</option>
+              <option value="Cataloged">Cataloged</option>
+              <option value="Decommissioned">Decommissioned</option>
+            </select>
+
+            <select id="filter-sector" aria-label="Filtrar por sector">
+              <option value="">Todos los sectores</option>
+              <option value="Cráter Norte">Cráter Norte</option>
+              <option value="Subsuelo Alpha">Subsuelo Alpha</option>
+              <option value="Zona Abisal">Zona Abisal</option>
+            </select>
+          </div>
+        </div>
+
+        <div id="samples-list" class="samples-grid" aria-live="polite"></div>
+      </section>
+    </main>
+
+    <script src="./app.js" defer></script>
+  </body>
+</html>
