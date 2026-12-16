@@ -74,6 +74,13 @@ const dom = {
   clearSearchBtn: document.getElementById("clear-search-btn"),
   filterStatus: document.getElementById("filter-status"),
   filterSector: document.getElementById("filter-sector"),
+  filterStatus: document.getElementById("filter-status"),
+  filterSector: document.getElementById("filter-sector"),
+  confirmModal: document.getElementById("confirm-modal"),
+  confirmTitle: document.getElementById("confirm-title"),
+  confirmMessage: document.getElementById("confirm-message"),
+  confirmCancelBtn: document.getElementById("confirm-cancel-btn"),
+  confirmAcceptBtn: document.getElementById("confirm-accept-btn"),
 };
 
 /**
@@ -307,6 +314,55 @@ function showBanner(message, type = "info") {
   dom.statusBanner.textContent = message;
   dom.statusBanner.className = `status-banner status-banner--${type}`;
   dom.statusBanner.hidden = false;
+}
+
+/**
+ * Abre el modal de confirmación integrado en la interfaz y espera la respuesta del usuario.
+ * @param {object} options Configuración del diálogo.
+ * @param {string} options.title Título del modal.
+ * @param {string} options.message Texto descriptivo de la acción.
+ * @param {string} [options.confirmLabel="Confirmar"] Texto del botón de confirmación.
+ * @returns {Promise<boolean>} `true` si el usuario confirma, `false` si cancela.
+ */
+function askConfirmation({ title, message, confirmLabel = "Confirmar" }) {
+  return new Promise((resolve) => {
+    dom.confirmTitle.textContent = title;
+    dom.confirmMessage.textContent = message;
+    dom.confirmAcceptBtn.textContent = confirmLabel;
+
+    let settled = false;
+    const finish = (accepted) => {
+      if (settled) return;
+      settled = true;
+      dom.confirmAcceptBtn.removeEventListener("click", onAccept);
+      dom.confirmCancelBtn.removeEventListener("click", onCancel);
+      dom.confirmModal.removeEventListener("cancel", onCancel);
+      dom.confirmModal.removeEventListener("click", onBackdropClick);
+      if (dom.confirmModal.open) {
+        dom.confirmModal.close();
+      }
+      resolve(accepted);
+    };
+
+    const onAccept = () => finish(true);
+    const onCancel = (event) => {
+      event.preventDefault();
+      finish(false);
+    };
+    const onBackdropClick = (event) => {
+      if (event.target === dom.confirmModal) {
+        finish(false);
+      }
+    };
+
+    dom.confirmAcceptBtn.addEventListener("click", onAccept);
+    dom.confirmCancelBtn.addEventListener("click", onCancel);
+    dom.confirmModal.addEventListener("cancel", onCancel);
+    dom.confirmModal.addEventListener("click", onBackdropClick);
+
+    dom.confirmModal.showModal();
+    dom.confirmCancelBtn.focus();
+  });
 }
 
 /**
@@ -621,7 +677,13 @@ async function handleCatalogClick(event) {
   }
 
   if (action === "delete") {
-    const confirmed = window.confirm(`¿Deseas eliminar la muestra "${sampleId}"?`);
+    const targetSample = appState.samples.find((item) => item.id === sampleId);
+    const sampleLabel = targetSample ? `"${targetSample.title}" (${sampleId})` : `"${sampleId}"`;
+    const confirmed = await askConfirmation({
+      title: "Eliminar muestra del catálogo",
+      message: `¿Deseas eliminar la muestra ${sampleLabel}? Esta acción no se puede deshacer.`,
+      confirmLabel: "Eliminar muestra",
+    });
     if (!confirmed) return;
 
     try {
