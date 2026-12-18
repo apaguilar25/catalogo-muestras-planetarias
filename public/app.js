@@ -453,18 +453,20 @@ function buildSampleCard(sample) {
 
   const propsList = document.createElement("div");
   propsList.className = "props-list";
-  if (sample.properties.length === 0) {
+    if (sample.properties.length === 0) {
     const noneChip = document.createElement("span");
     noneChip.className = "prop-chip";
     noneChip.textContent = "Sin propiedades";
     propsList.append(noneChip);
   } else {
-    sample.properties.forEach((prop) => {
-      const chip = document.createElement("span");
-      chip.className = "prop-chip";
-      chip.textContent = prop;
-      propsList.append(chip);
-    });
+    propsList.append(
+      ...sample.properties.map((prop) => {
+        const chip = document.createElement("span");
+        chip.className = "prop-chip";
+        chip.textContent = prop;
+        return chip;
+      }),
+    );
   }
 
   const actions = document.createElement("div");
@@ -521,7 +523,7 @@ function renderSamples() {
     empty.textContent = "No se encontraron muestras con los criterios actuales.";
     dom.samplesList.append(empty);
   } else {
-    const columnCount = getCatalogColumnCount();
+        const columnCount = getCatalogColumnCount();
     appState.columnCount = columnCount;
 
     const columns = Array.from({ length: columnCount }, () => {
@@ -530,9 +532,10 @@ function renderSamples() {
       return column;
     });
 
-    filteredSamples.forEach((sample, index) => {
-      columns[index % columnCount].append(buildSampleCard(sample));
-    });
+    filteredSamples.reduce((acum, current, index, array) => {
+      acum[index % columnCount].append(buildSampleCard(current));
+      return acum;
+    }, columns);
 
     dom.samplesList.append(...columns);
   }
@@ -585,8 +588,9 @@ function populateFormForEdit(sample) {
   dom.dateInput.value = toDateTimeLocalValue(sample.collectionDate);
 
   const checkboxes = dom.sampleForm.querySelectorAll('input[name="properties"]');
-  checkboxes.forEach((checkbox) => {
+  Array.from(checkboxes).map((checkbox) => {
     checkbox.checked = sample.properties.includes(checkbox.value);
+    return checkbox;
   });
 
   dom.formHeading.textContent = `Editar muestra (${sample.id})`;
@@ -729,7 +733,7 @@ async function handleCatalogClick(event) {
   }
 
   if (action === "delete") {
-    const targetSample = appState.samples.find((item) => item.id === sampleId);
+    const targetSample = appState.samples.filter((item) => item.id === sampleId)[0];
     const sampleLabel = targetSample ? `"${targetSample.title}" (${sampleId})` : `"${sampleId}"`;
     const confirmed = await askConfirmation({
       title: "Eliminar muestra del catálogo",
