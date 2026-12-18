@@ -1,6 +1,6 @@
 # Catalogo de Muestras Planetarias
 
-Servidor desarrollado con **NestJS** para una base cientifica de exploracion planetaria. Permite catalogar muestras geologicas y anomalias biologicas halladas en distintos sectores de un planeta, y las expone mediante una **API REST**, una **API GraphQL** y una **interfaz web**.
+Servidor desarrollado con **NestJS** para una base cientifica de exploracion planetaria. Permite catalogar muestras geologicas y anomalias biologicas halladas en distintos sectores de un planeta, y las expone mediante una **API REST**, una **API GraphQL** y una **interfaz web** que consume ambas.
 
 ## Contenido
 
@@ -13,13 +13,14 @@ Servidor desarrollado con **NestJS** para una base cientifica de exploracion pla
 7. [API GraphQL](#api-graphql)
 8. [Interfaz web](#interfaz-web)
 9. [AOP y logs](#aop-y-logs)
-10. [Arquitectura y estructura del proyecto](#arquitectura-y-estructura-del-proyecto)
-11. [GitFlow](#gitflow)
-12. [Equipo](#equipo)
+10. [Pruebas unitarias](#pruebas-unitarias)
+11. [Arquitectura y estructura del proyecto](#arquitectura-y-estructura-del-proyecto)
+12. [GitFlow](#gitflow)
+13. [Equipo](#equipo)
 
 ## Requisitos
 
-- [Node.js](https://nodejs.org/) (version LTS actual) y npm
+- [Node.js](https://nodejs.org/) **24.9 o superior** (necesario para ejecutar las pruebas con Jest) y npm
 - [Git](https://git-scm.com/)
 
 ## Instalacion y ejecucion
@@ -27,7 +28,7 @@ Servidor desarrollado con **NestJS** para una base cientifica de exploracion pla
 1. Clonar el repositorio e instalar las dependencias:
 
    ```bash
-   git clone https://github.com/apaguilar25/catalogo-muestras-planetarias.git
+   git clone <URL-DEL-REPOSITORIO>
    cd catalogo-muestras-planetarias
    npm install
    ```
@@ -51,7 +52,7 @@ Servidor desarrollado con **NestJS** para una base cientifica de exploracion pla
    # modo normal
    npm run start
 
-   # modo produccion (requiere compilar antes con npm run build)
+   # modo produccion (requiere compilar antes)
    npm run build
    npm run start:prod
    ```
@@ -74,7 +75,7 @@ Con el servidor corriendo en el puerto 3000:
 | API REST | http://localhost:3000/api/samples |
 | Documentacion Swagger | http://localhost:3000/api/docs |
 | Documentacion Swagger (JSON) | http://localhost:3000/api/docs-json |
-| API GraphQL | http://localhost:3000/graphql |
+| API GraphQL (Apollo Sandbox) | http://localhost:3000/graphql |
 
 ## Modelo de datos
 
@@ -150,11 +151,24 @@ Ambos actualizan una muestra existente. La diferencia esta en la validacion: `PU
 
 Antes de llegar al controller, cada peticion se valida contra su DTO. Se rechazan valores fuera de los enums, campos faltantes, propiedades repetidas, fechas invalidas y **campos que el modelo no declara**.
 
-| Codigo | Cuando ocurre | Ejemplo de respuesta |
+Todos los errores de la API REST tienen el mismo formato (lo garantiza el filtro de excepciones global):
+
+```json
+{
+  "statusCode": 404,
+  "error": "Not Found",
+  "message": "No existe la muestra con id nope",
+  "path": "/api/samples/nope",
+  "timestamp": "2026-12-17T15:04:05.123Z"
+}
+```
+
+| Codigo | Cuando ocurre | `message` de ejemplo |
 |---|---|---|
-| `400 Bad Request` | Datos invalidos | `{"message":["status must be one of the following values: Quarantined, Scanning, Cataloged, Decommissioned"],"error":"Bad Request","statusCode":400}` |
-| `400 Bad Request` | Campo no permitido | `{"message":["property hack should not exist"],"error":"Bad Request","statusCode":400}` |
-| `404 Not Found` | El id no existe | `{"message":"No existe la muestra con id nope","error":"Not Found","statusCode":404}` |
+| `400 Bad Request` | Datos invalidos (`message` es un arreglo con cada error) | `["status must be one of the following values: Quarantined, Scanning, Cataloged, Decommissioned"]` |
+| `400 Bad Request` | Campo no permitido | `["property hack should not exist"]` |
+| `404 Not Found` | El id no existe | `"No existe la muestra con id nope"` |
+| `500 Internal Server Error` | Error no controlado | `"Error interno del servidor"` |
 
 ## Documentacion con Swagger
 
@@ -167,48 +181,175 @@ Desde la interfaz se puede abrir cada ruta, ver el esquema de entrada y salida (
 
 ## API GraphQL
 
-_Seccion pendiente: la completa el integrante B (endpoint, queries, mutations, tipos y ejemplos)._
+Endpoint unico: `POST /graphql`. El esquema se genera en modo **code-first** a partir de las clases del proyecto y se puede explorar y probar con **Apollo Sandbox** abriendo http://localhost:3000/graphql en el navegador. Reutiliza el mismo service que la API REST, por lo que las reglas de negocio son identicas.
+
+> **Importante:** en GraphQL los valores de los enums se escriben con el **nombre de la constante** (`CATALOGED`), no con el texto que usa REST (`"Cataloged"`).
+
+| Enum | Valores en GraphQL |
+|---|---|
+| `SampleStatus` | `QUARANTINED`, `SCANNING`, `CATALOGED`, `DECOMMISSIONED` |
+| `SampleProperty` | `RADIOACTIVE`, `ORGANIC`, `CRYSTALLINE`, `VOLATILE` |
+| `SampleSector` | `NORTH_CRATER`, `ALPHA_SUBSOIL`, `ABYSSAL_ZONE` |
+
+### Queries
+
+| Query | Descripcion |
+|---|---|
+| `samples` | Lista todas las muestras |
+| `sample(id: ID!)` | Obtiene una muestra por su id (error si no existe) |
+
+```graphql
+query {
+  samples {
+    id
+    title
+    status
+    sector
+    properties
+    collectionDate
+  }
+}
+```
+
+### Mutations
+
+| Mutation | Descripcion |
+|---|---|
+| `createSample(input: CreateSampleInput!)` | Crea una muestra (todos los campos obligatorios) |
+| `updateSample(id: ID!, input: UpdateSampleInput!)` | Modifica **parcialmente** una muestra (solo los campos enviados) |
+| `deleteSample(id: ID!)` | Elimina una muestra y devuelve `true` |
+
+```graphql
+mutation {
+  createSample(
+    input: {
+      title: "Hongo bioluminiscente"
+      description: "Organismo que emite luz y reacciona al calor."
+      status: SCANNING
+      properties: [ORGANIC, VOLATILE]
+      collectionDate: "2026-12-01T00:00:00Z"
+      sector: ABYSSAL_ZONE
+    }
+  ) {
+    id
+    title
+    status
+  }
+}
+```
+
+```graphql
+mutation {
+  updateSample(id: "sample-001", input: { status: DECOMMISSIONED }) {
+    id
+    status
+  }
+}
+```
+
+Los datos de entrada se validan con las mismas reglas que en REST. Los errores llegan en el campo `errors` de la respuesta de GraphQL.
 
 ## Interfaz web
 
-_Seccion pendiente: la completa el integrante C (como usar la interfaz y que APIs consume)._
+La interfaz esta disponible en http://localhost:3000/ y es una pagina estatica (HTML, CSS y JavaScript en la carpeta `public/`) servida por el mismo servidor. Es responsiva y permite:
+
+- **Elegir el protocolo** con el selector superior: todas las operaciones se pueden hacer indistintamente contra la **API REST** o contra la **API GraphQL**.
+- **Registrar** una muestra con el formulario (titulo hasta 80 caracteres, descripcion hasta 300, estado, sector, fecha y propiedades).
+- **Listar** las muestras en tarjetas y **recargar** la lista.
+- **Buscar por ID** y **filtrar** por estado y por sector.
+- **Editar** una muestra desde su tarjeta.
+- **Eliminar** una muestra, con una ventana de confirmacion antes de borrar.
+
+La interaccion se maneja con eventos del navegador (`submit`, `click`, `change`) y las llamadas al servidor se hacen con `fetch` y `async/await`.
 
 ## AOP y logs
 
-_Seccion pendiente: la completa el integrante C (aspectos implementados: interceptor de logs y filtro de excepciones, y formato de los logs)._
+Las preocupaciones transversales se implementan como **aspectos** que decoran a los controllers y resolvers sin mezclarse con la logica de negocio. Se registran de forma global en `main.ts`:
+
+| Aspecto | Archivo | Responsabilidad |
+|---|---|---|
+| **Pipe** de validacion | `main.ts` (`ValidationPipe`) | Valida cada peticion contra su DTO; elimina o rechaza campos no declarados |
+| **Interceptor** de logs | `src/common/interceptors/logging.interceptor.ts` | Mide el tiempo de cada operacion y registra metodo, ruta y resultado. Funciona en REST y en GraphQL (usa `GqlExecutionContext`) |
+| **Filtro** de excepciones | `src/common/filters/http-exception.filter.ts` | Registra los errores y devuelve una respuesta uniforme en REST; en GraphQL registra el error antes de que Apollo lo formatee |
+| **Documentacion** (Swagger) | decoradores `@Api...` | Describe la API de forma declarativa, sin cambiar su comportamiento |
+
+### Niveles de log
+
+El servidor usa el `Logger` de NestJS. Cada linea indica el nivel, el componente que la emite y el mensaje:
+
+| Nivel | Cuando se usa |
+|---|---|
+| `LOG` | Operaciones exitosas |
+| `WARN` | Errores del cliente (4xx): datos invalidos, muestra inexistente |
+| `ERROR` | Errores del servidor (5xx), con su stack trace |
+
+Ejemplo de salida:
+
+```
+LOG  [SamplesService]       Consulta de muestras: 3 registros
+LOG  [LoggingInterceptor]   GET /api/samples -> 200 OK (1ms)
+WARN [SamplesService]       Muestra no encontrada: nope
+WARN [LoggingInterceptor]   GET /api/samples/nope -> 404 ERROR (0ms)
+WARN [HttpExceptionFilter]  GET /api/samples/nope [404] - No existe la muestra con id nope
+LOG  [LoggingInterceptor]   GRAPHQL MUTATION createSample -> OK (1ms)
+WARN [HttpExceptionFilter]  GRAPHQL MUTATION createSample [400] - collectionDate must be a valid ISO 8601 date string
+```
+
+El service tambien registra los eventos de negocio (muestra creada, actualizada o eliminada).
+
+## Pruebas unitarias
+
+Las pruebas usan **Jest** y estan junto al codigo que prueban (archivos `*.spec.ts`):
+
+| Archivo | Que prueba |
+|---|---|
+| `samples.repository.spec.ts` | Acceso a datos con el repository real (buscar, crear, editar y borrar sin afectar las demas muestras) |
+| `samples.service.spec.ts` | Logica de negocio con un repository simulado (mock): generacion de id, conversion de fecha y errores `404` |
+| `samples.resolver.spec.ts` | Resolver GraphQL con un service simulado |
+
+```bash
+# ejecutar las pruebas
+npm test
+
+# ver la cobertura
+npm run test:cov
+```
+
+Requiere Node.js 24.9 o superior.
 
 ## Arquitectura y estructura del proyecto
 
 El servidor separa responsabilidades en capas. Cada capa solo conoce a la que tiene debajo:
 
 ```
-Peticion HTTP --> Controller / Resolver --> Service --> Repository --> datos en memoria
+Peticion HTTP --> Controller (REST) / Resolver (GraphQL) --> Service --> Repository --> datos en memoria
 ```
 
 | Capa | Responsabilidad |
 |---|---|
-| **Controller** (REST) / **Resolver** (GraphQL) | Recibe la peticion, asocia ruta y verbo con una operacion y define el codigo de estado. No contiene logica de negocio |
-| **DTO** | Describe y valida los datos que llegan en una peticion. No tiene logica |
+| **Controller** (REST) / **Resolver** (GraphQL) | Recibe la peticion, asocia ruta u operacion con una funcion del service y define el codigo de estado. No contiene logica de negocio |
+| **DTO / Input** | Describe y valida los datos que llegan en una peticion (DTO para REST, Input para GraphQL). No tiene logica |
 | **Service** | Logica de negocio (generar el id, convertir fechas, lanzar `404` si la muestra no existe). Lo comparten REST y GraphQL |
 | **Repository** (DAO) | Unica capa que toca los datos. Hoy es un arreglo en memoria; podria cambiarse por una base de datos sin modificar las demas capas |
 
-Las preocupaciones transversales (validacion, logs, manejo de errores, documentacion) se implementan como **aspectos** que decoran a los controllers y resolvers sin mezclarse con la logica de negocio.
-
 ```
 src/
-├── main.ts                      Arranque: prefijo /api, ValidationPipe, Swagger y puerto
-├── app.module.ts                Modulo raiz (carga el .env y los demas modulos)
-├── common/                      Aspectos transversales (interceptor de logs, filtro de excepciones)
+├── main.ts                          Arranque: prefijo /api, pipe, interceptor, filtro, Swagger y puerto
+├── app.module.ts                    Modulo raiz (.env, archivos estaticos y GraphQL)
+├── common/
+│   ├── interceptors/                Interceptor de logs (AOP)
+│   └── filters/                     Filtro de excepciones (AOP)
 └── samples/
-    ├── enums/                   Estado, propiedades y sector
-    ├── entities/                Forma de una muestra (entity)
-    ├── dto/                     Datos de entrada para crear y editar
-    ├── samples.repository.ts    Acceso a los datos (DAO en memoria)
-    ├── samples.service.ts       Logica de negocio
-    ├── samples.controller.ts    API REST
-    ├── samples.resolver.ts      API GraphQL
-    └── samples.module.ts        Une las piezas del modulo
-public/                          Interfaz web
+    ├── enums/                       Estado, propiedades y sector
+    ├── entities/                    Forma de una muestra (entity, tambien tipo GraphQL)
+    ├── dto/                         DTOs de REST e Inputs de GraphQL
+    ├── samples.repository.ts        Acceso a los datos (DAO en memoria)
+    ├── samples.service.ts           Logica de negocio
+    ├── samples.controller.ts        API REST
+    ├── samples.resolver.ts          API GraphQL
+    ├── samples.module.ts            Une las piezas del modulo
+    └── *.spec.ts                    Pruebas unitarias
+public/                              Interfaz web (index.html, styles.css, app.js)
 ```
 
 ## GitFlow
@@ -223,15 +364,8 @@ El repositorio sigue el flujo **GitFlow**:
 | `release/*` | Preparacion de la entrega (correcciones, documentacion), fusionada en `main` y `develop` |
 | `hotfix/*` | Arreglos urgentes sobre `main` |
 
-Reglas del equipo:
-
-- Nadie hace commits directos en `main` ni en `develop`.
-- Las ramas `feature/*` se fusionan en `develop` con `--no-ff` para conservar la historia de cada rama.
-- Mensajes de commit con prefijo: `feat:`, `fix:`, `docs:`, `chore:`, `refactor:`, `test:`.
-- `.env` y `node_modules` nunca se suben al repositorio.
-
 ## Equipo
 
-- Integrantes: _Andrea Aguilar_
-               _Joan Briceño_ 
-               _Miguel Veliz_ 
+- Andrea Aguilar
+- Joan Briceño
+- Miguel Veliz
