@@ -48,22 +48,30 @@
           <input type="hidden" id="sample-id" name="id" />
 
           <div class="field">
-            <label for="sample-title">Título *</label>
+            <div class="field__header">
+              <label for="sample-title">Título *</label>
+              <span id="title-counter" class="char-counter">0 / 80</span>
+            </div>
             <input
               id="sample-title"
               name="title"
               type="text"
+              maxlength="80"
               placeholder="Ej. Cristal de cuarzo azul"
               required
             />
           </div>
 
           <div class="field">
-            <label for="sample-description">Descripción *</label>
+            <div class="field__header">
+              <label for="sample-description">Descripción *</label>
+              <span id="description-counter" class="char-counter">0 / 300</span>
+            </div>
             <textarea
               id="sample-description"
               name="description"
               rows="3"
+              maxlength="300"
               placeholder="Hallazgo, comportamiento observado y notas de laboratorio..."
               required
             ></textarea>
