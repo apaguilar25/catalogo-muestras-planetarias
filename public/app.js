@@ -6,6 +6,8 @@
 
 const REST_BASE_URL = "/api/samples";
 const GRAPHQL_URL = "/graphql";
+const MAX_TITLE_LENGTH = 80;
+const MAX_DESCRIPTION_LENGTH = 300;
 
 /** Mapeo bidireccional de estados: valor de dominio (REST) <-> clave enum (GraphQL). */
 const STATUS_TO_GQL = {
@@ -48,6 +50,7 @@ const appState = {
   samples: [],
   editingId: null,
   activeSearchId: "",
+  columnCount: 1,
 };
 
 /** Referencias a los elementos del DOM. */
@@ -72,15 +75,15 @@ const dom = {
   searchIdForm: document.getElementById("search-id-form"),
   searchIdInput: document.getElementById("search-id-input"),
   clearSearchBtn: document.getElementById("clear-search-btn"),
-  filterStatus: document.getElementById("filter-status"),
   filterSector: document.getElementById("filter-sector"),
   filterStatus: document.getElementById("filter-status"),
-  filterSector: document.getElementById("filter-sector"),
   confirmModal: document.getElementById("confirm-modal"),
   confirmTitle: document.getElementById("confirm-title"),
   confirmMessage: document.getElementById("confirm-message"),
   confirmCancelBtn: document.getElementById("confirm-cancel-btn"),
   confirmAcceptBtn: document.getElementById("confirm-accept-btn"),
+  titleCounter: document.getElementById("title-counter"),
+  descriptionCounter: document.getElementById("description-counter"),
 };
 
 /**
@@ -317,6 +320,20 @@ function showBanner(message, type = "info") {
 }
 
 /**
+ * Actualiza los contadores visuales de caracteres para título y descripción.
+ */
+function updateCharCounters() {
+  const titleLen = dom.titleInput.value.length;
+  const descLen = dom.descriptionInput.value.length;
+
+  dom.titleCounter.textContent = `${titleLen} / ${MAX_TITLE_LENGTH}`;
+  dom.titleCounter.classList.toggle("char-counter--limit", titleLen >= MAX_TITLE_LENGTH);
+
+  dom.descriptionCounter.textContent = `${descLen} / ${MAX_DESCRIPTION_LENGTH}`;
+  dom.descriptionCounter.classList.toggle("char-counter--limit", descLen >= MAX_DESCRIPTION_LENGTH);
+}
+
+/**
  * Abre el modal de confirmación integrado en la interfaz y espera la respuesta del usuario.
  * @param {object} options Configuración del diálogo.
  * @param {string} options.title Título del modal.
@@ -472,6 +489,18 @@ function buildSampleCard(sample) {
 }
 
 /**
+ * Calcula cuántas columnas caben en el catálogo según el ancho disponible.
+ * @returns {number} Cantidad de columnas (mínimo 1).
+ */
+function getCatalogColumnCount() {
+  const containerWidth = dom.samplesList.clientWidth;
+  if (!containerWidth) return 1;
+  const minCardWidth = 280;
+  const gap = 17;
+  return Math.max(1, Math.floor((containerWidth + gap) / (minCardWidth + gap)));
+}
+
+/**
  * Filtra y renderiza la lista actual de muestras en el DOM.
  */
 function renderSamples() {
@@ -492,9 +521,20 @@ function renderSamples() {
     empty.textContent = "No se encontraron muestras con los criterios actuales.";
     dom.samplesList.append(empty);
   } else {
-    filteredSamples.forEach((sample) => {
-      dom.samplesList.append(buildSampleCard(sample));
+    const columnCount = getCatalogColumnCount();
+    appState.columnCount = columnCount;
+
+    const columns = Array.from({ length: columnCount }, () => {
+      const column = document.createElement("div");
+      column.className = "samples-column";
+      return column;
     });
+
+    filteredSamples.forEach((sample, index) => {
+      columns[index % columnCount].append(buildSampleCard(sample));
+    });
+
+    dom.samplesList.append(...columns);
   }
 
   const suffix = appState.activeSearchId ? ` (búsqueda por ID: ${appState.activeSearchId})` : "";
@@ -528,6 +568,7 @@ function resetForm() {
   dom.submitBtn.textContent = "Guardar muestra";
   dom.editingBadge.hidden = true;
   dom.cancelEditBtn.hidden = true;
+  updateCharCounters();
 }
 
 /**
@@ -553,6 +594,7 @@ function populateFormForEdit(sample) {
   dom.editingBadge.hidden = false;
   dom.cancelEditBtn.hidden = false;
   dom.titleInput.focus();
+  updateCharCounters();
 }
 
 /**
@@ -568,6 +610,16 @@ function buildPayloadFromForm() {
 
   if (!title || !description || !rawDate) {
     showBanner("Completa título, descripción y fecha de recolección.", "error");
+    return null;
+  }
+
+  if (title.length > MAX_TITLE_LENGTH) {
+    showBanner(`El título no puede superar los ${MAX_TITLE_LENGTH} caracteres.`, "error");
+    return null;
+  }
+
+  if (description.length > MAX_DESCRIPTION_LENGTH) {
+    showBanner(`La descripción no puede superar los ${MAX_DESCRIPTION_LENGTH} caracteres.`, "error");
     return null;
   }
 
@@ -712,6 +764,13 @@ function initApp() {
   dom.filterStatus.addEventListener("change", renderSamples);
   dom.filterSector.addEventListener("change", renderSamples);
   dom.samplesList.addEventListener("click", handleCatalogClick);
+  dom.titleInput.addEventListener("input", updateCharCounters);
+  dom.descriptionInput.addEventListener("input", updateCharCounters);
+  window.addEventListener("resize", () => {
+    if (getCatalogColumnCount() !== appState.columnCount) {
+      renderSamples();
+    }
+  });
 
   resetForm();
   void loadAllSamples();
